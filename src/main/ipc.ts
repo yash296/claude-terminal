@@ -53,6 +53,12 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
     return readFile(filePath, 'utf-8')
   })
 
+  ipcMain.handle('fs:writeFile', async (_e, filePath: string, content: string): Promise<void> => {
+    if (typeof content !== 'string') throw new Error('Content must be a string')
+    if (Buffer.byteLength(content, 'utf-8') > 5 * 1024 * 1024) throw new Error('File too large (>5MB)')
+    await writeFile(filePath, content, 'utf-8')
+  })
+
   ipcMain.handle('fs:saveDroppedImage', async (_e, args: { projectRoot: string; name: string; dataBase64: string }) => {
     const dir = join(args.projectRoot, '.claude-terminal', 'dropped')
     await mkdir(dir, { recursive: true })

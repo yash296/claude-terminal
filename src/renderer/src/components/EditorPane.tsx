@@ -5,7 +5,7 @@ import { useApp } from '../state/AppContext'
 import { isImagePath, languageFromPath } from '../lib/refs'
 import { Icon } from './Icon'
 
-function FileTabs() {
+function FileTabs({ dirtyPath }: { dirtyPath?: string | null }) {
   const { openFiles, activeFile, setActiveFile, closeFile, projectRoot, toggleEditorOpen } = useApp()
   return (
     <div className="flex bg-panel border-b border-border overflow-x-auto items-center">
@@ -14,11 +14,12 @@ function FileTabs() {
           const name = path.split('/').pop() ?? path
           const rel = projectRoot ? path.replace(projectRoot + '/', '') : path
           const active = path === activeFile
+          const isDirty = path === dirtyPath
           return (
             <div
               key={path}
               onClick={() => setActiveFile(path)}
-              title={rel}
+              title={isDirty ? `${rel} • unsaved` : rel}
               data-active={active}
               className={`tab-underline group flex items-center gap-2 px-3.5 py-2 text-[12px] cursor-pointer whitespace-nowrap row-quiet border-r border-border ${
                 active ? 'bg-panelAlt text-fg' : 'text-fgMuted hover:text-fg hover:bg-hover/60'
@@ -26,6 +27,7 @@ function FileTabs() {
             >
               <Icon name="file" size={12} className={active ? 'text-fgMuted' : 'text-fgDim'} />
               <span>{name}</span>
+              {isDirty && <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-label="unsaved" />}
               <button
                 className="opacity-0 group-hover:opacity-100 hover:text-fg hover:bg-surface rounded p-0.5 text-fgDim transition-opacity cursor-pointer"
                 onClick={(e) => { e.stopPropagation(); closeFile(path) }}
@@ -102,24 +104,72 @@ export function EditorPane() {
     return <CollapsedEditorBar />
   }
   const [content, setContent] = useState<string>('')
+  const [savedContent, setSavedContent] = useState<string>('')
   const [loading, setLoading] = useState(false)
   const editorRef = useRef<monacoNs.editor.IStandaloneCodeEditor | null>(null)
   const monacoRef = useRef<typeof monacoNs | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [popover, setPopover] = useState<{ x: number; y: number } | null>(null)
+  const [saveStatus, setSaveStatus] = useState<{ kind: 'saved' | 'error'; message: string } | null>(null)
+  const saveRef = useRef<() => void>(() => {})
+
+  const dirty = !loading && content !== savedContent
 
   useEffect(() => {
     if (!activeFile) {
       setContent('')
+      setSavedContent('')
       return
     }
     if (isImagePath(activeFile)) return
     setLoading(true)
     window.api.readFile(activeFile)
-      .then((c) => setContent(c))
-      .catch((e) => setContent(`/* Error reading file: ${e.message} */`))
+      .then((c) => { setContent(c); setSavedContent(c) })
+      .catch((e) => { setContent(`/* Error reading file: ${e.message} */`); setSavedContent('') })
       .finally(() => setLoading(false))
   }, [activeFile])
+
+  const save = useCallback(async () => {
+    if (!activeFile || isImagePath(activeFile)) return
+    if (typeof window.api?.writeFile !== 'function') {
+      const msg = 'writeFile API missing — fully restart the app (preload script needs to reload)'
+      console.error(msg)
+      setSaveStatus({ kind: 'error', message: msg })
+      return
+    }
+    const editor = editorRef.current
+    const text = editor?.getModel()?.getValue() ?? content
+    if (text === savedContent) return
+    try {
+      await window.api.writeFile(activeFile, text)
+      setSavedContent(text)
+      setContent(text)
+      setSaveStatus({ kind: 'saved', message: 'Saved' })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      console.error('Save failed:', e)
+      setSaveStatus({ kind: 'error', message: `Save failed: ${msg}` })
+    }
+  }, [activeFile, content, savedContent])
+
+  useEffect(() => {
+    if (!saveStatus) return
+    const t = setTimeout(() => setSaveStatus(null), saveStatus.kind === 'saved' ? 1500 : 5000)
+    return () => clearTimeout(t)
+  }, [saveStatus])
+
+  useEffect(() => { saveRef.current = save }, [save])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        saveRef.current?.()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const updatePopover = useCallback(() => {
     const editor = editorRef.current
@@ -147,6 +197,9 @@ export function EditorPane() {
         const sel = editor.getSelection()
         if (!sel || sel.isEmpty()) setPopover(null)
       }, 150)
+    })
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+      saveRef.current?.()
     })
   }, [updatePopover])
 
@@ -201,7 +254,7 @@ export function EditorPane() {
 
   return (
     <div className="h-full flex flex-col allow-select" ref={containerRef}>
-      <FileTabs />
+      <FileTabs dirtyPath={dirty ? activeFile : null} />
       <div className="flex-1 relative bg-base">
         {loading ? (
           <div className="absolute inset-0 flex items-center justify-center text-fgDim text-sm">
@@ -216,8 +269,9 @@ export function EditorPane() {
             language={languageFromPath(activeFile)}
             theme="vs-dark"
             onMount={onMount}
+            onChange={(v) => setContent(v ?? '')}
             options={{
-              readOnly: true,
+              readOnly: false,
               minimap: { enabled: false },
               fontSize: 13,
               fontFamily: "'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace",
@@ -241,6 +295,18 @@ export function EditorPane() {
           >
             <Icon name="send" size={11} />
             <span>Send to terminal</span>
+          </div>
+        )}
+        {saveStatus && (
+          <div
+            className={`absolute bottom-2 right-3 px-2.5 py-1 rounded-md text-[11px] shadow-pop border ${
+              saveStatus.kind === 'saved'
+                ? 'bg-panel border-border text-fg'
+                : 'bg-panel border-red-500/50 text-red-300'
+            }`}
+            role="status"
+          >
+            {saveStatus.message}
           </div>
         )}
       </div>

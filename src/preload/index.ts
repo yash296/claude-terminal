@@ -9,6 +9,7 @@ const api = {
   openDirectory: (): Promise<string | null> => ipcRenderer.invoke('dialog:openDirectory'),
   readDir: (path: string): Promise<DirEntry[]> => ipcRenderer.invoke('fs:readDir', path),
   readFile: (path: string): Promise<string> => ipcRenderer.invoke('fs:readFile', path),
+  writeFile: (path: string, content: string): Promise<void> => ipcRenderer.invoke('fs:writeFile', path, content),
   saveDroppedImage: (args: { projectRoot: string; name: string; dataBase64: string }): Promise<string> =>
     ipcRenderer.invoke('fs:saveDroppedImage', args),
 
