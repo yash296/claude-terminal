@@ -3,14 +3,13 @@ import Editor, { OnMount } from '@monaco-editor/react'
 import type * as monacoNs from 'monaco-editor'
 import { useApp } from '../state/AppContext'
 import { isImagePath, languageFromPath } from '../lib/refs'
+import { Icon } from './Icon'
 
-interface FileTabsProps {}
-
-function FileTabs(_: FileTabsProps) {
+function FileTabs() {
   const { openFiles, activeFile, setActiveFile, closeFile, projectRoot } = useApp()
   if (openFiles.length === 0) return null
   return (
-    <div className="flex bg-panelAlt border-b border-border overflow-x-auto">
+    <div className="flex bg-panel border-b border-border overflow-x-auto">
       {openFiles.map((path) => {
         const name = path.split('/').pop() ?? path
         const rel = projectRoot ? path.replace(projectRoot + '/', '') : path
@@ -20,13 +19,20 @@ function FileTabs(_: FileTabsProps) {
             key={path}
             onClick={() => setActiveFile(path)}
             title={rel}
-            className={`group flex items-center gap-2 px-3 py-1.5 text-xs cursor-pointer border-r border-border whitespace-nowrap ${active ? 'bg-panel text-white' : 'text-zinc-400 hover:text-zinc-200'}`}
+            data-active={active}
+            className={`tab-underline group flex items-center gap-2 px-3.5 py-2 text-[12px] cursor-pointer whitespace-nowrap row-quiet border-r border-border ${
+              active ? 'bg-panelAlt text-fg' : 'text-fgMuted hover:text-fg hover:bg-hover/60'
+            }`}
           >
+            <Icon name="file" size={12} className={active ? 'text-fgMuted' : 'text-fgDim'} />
             <span>{name}</span>
             <button
-              className="opacity-0 group-hover:opacity-100 hover:text-white text-zinc-500"
+              className="opacity-0 group-hover:opacity-100 hover:text-fg hover:bg-surface rounded p-0.5 text-fgDim transition-opacity cursor-pointer"
               onClick={(e) => { e.stopPropagation(); closeFile(path) }}
-            >×</button>
+              aria-label={`Close ${name}`}
+            >
+              <Icon name="x" size={11} strokeWidth={2.2} />
+            </button>
           </div>
         )
       })}
@@ -108,8 +114,14 @@ export function EditorPane() {
 
   if (!activeFile) {
     return (
-      <div className="h-full flex items-center justify-center text-zinc-500 text-sm">
-        Select a file to view
+      <div className="h-full flex flex-col items-center justify-center text-center px-6">
+        <div className="w-12 h-12 rounded-full bg-surface border border-border flex items-center justify-center text-fgMuted mb-3">
+          <Icon name="file" size={20} />
+        </div>
+        <p className="text-sm text-fg mb-1">No file selected</p>
+        <p className="text-[12px] text-fgDim leading-snug max-w-[260px]">
+          Pick a file from the sidebar — or press <kbd className="px-1 py-0.5 rounded bg-surface border border-border text-[10px] mx-0.5">⌘K</kbd> to search.
+        </p>
       </div>
     )
   }
@@ -119,7 +131,7 @@ export function EditorPane() {
       <div className="h-full flex flex-col">
         <FileTabs />
         <div className="flex-1 flex items-center justify-center bg-panelAlt overflow-auto">
-          <img src={`file://${activeFile}`} className="max-w-full max-h-full object-contain" />
+          <img src={`file://${activeFile}`} className="max-w-full max-h-full object-contain rounded shadow-pop" />
         </div>
       </div>
     )
@@ -128,9 +140,14 @@ export function EditorPane() {
   return (
     <div className="h-full flex flex-col allow-select" ref={containerRef}>
       <FileTabs />
-      <div className="flex-1 relative">
+      <div className="flex-1 relative bg-base">
         {loading ? (
-          <div className="absolute inset-0 flex items-center justify-center text-zinc-500 text-sm">Loading…</div>
+          <div className="absolute inset-0 flex items-center justify-center text-fgDim text-sm">
+            <span className="inline-flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+              Loading…
+            </span>
+          </div>
         ) : (
           <Editor
             value={content}
@@ -141,20 +158,27 @@ export function EditorPane() {
               readOnly: true,
               minimap: { enabled: false },
               fontSize: 13,
+              fontFamily: "'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace",
+              fontLigatures: true,
               scrollBeyondLastLine: false,
               automaticLayout: true,
-              wordWrap: 'on'
+              wordWrap: 'on',
+              padding: { top: 10, bottom: 10 },
+              renderLineHighlight: 'gutter',
+              smoothScrolling: true,
+              cursorBlinking: 'smooth'
             }}
           />
         )}
         {popover && (
           <div
-            className="selection-popover"
+            className="selection-popover flex items-center gap-1.5"
             style={{ left: popover.x, top: popover.y }}
             onMouseDown={(e) => e.preventDefault()}
             onClick={addSelectionToTerminal}
           >
-            Add to terminal
+            <Icon name="send" size={11} />
+            <span>Send to terminal</span>
           </div>
         )}
       </div>

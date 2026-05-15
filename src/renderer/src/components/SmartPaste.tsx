@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useApp } from '../state/AppContext'
 import { analyzePaste, type ExtractedRef } from '../lib/smartPaste'
+import { Icon } from './Icon'
 
 interface Suggestion {
   text: string
@@ -14,18 +15,15 @@ export function SmartPaste() {
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
   const [resolved, setResolved] = useState<Map<string, string>>(new Map())
 
-  // Listen for paste anywhere. (DropZone already handles image pastes; this is
-  // for text pastes that contain error-like content.)
   useEffect(() => {
     const onPaste = async (e: ClipboardEvent) => {
       if (!projectRoot || !e.clipboardData) return
-      // Skip image pastes (DropZone handles those).
       const hasFile = Array.from(e.clipboardData.items).some(
         (it) => it.kind === 'file' && it.type.startsWith('image/')
       )
       if (hasFile) return
       const text = e.clipboardData.getData('text/plain')
-      if (!text || text.length < 40) return    // not worth analyzing
+      if (!text || text.length < 40) return
       const a = analyzePaste(text, projectRoot)
       if (!a.isError && a.refs.length === 0) return
       setSuggestion({ text, refs: a.refs, summary: a.summary, ts: Date.now() })
@@ -34,16 +32,13 @@ export function SmartPaste() {
     return () => window.removeEventListener('paste', onPaste)
   }, [projectRoot])
 
-  // Resolve relative refs to absolute paths via the file index when shown.
   useEffect(() => {
     if (!suggestion || !projectRoot) return
     void window.api.fileIndex.build(projectRoot).then((files) => {
       const map = new Map<string, string>()
       for (const ref of suggestion.refs) {
-        // Try exact relative match first.
         const exact = files.find((f) => f.rel === ref.rel)
         if (exact) { map.set(ref.rel, exact.path); continue }
-        // Match by basename, prefer paths that contain the original rel.
         const base = ref.rel.split('/').pop() ?? ref.rel
         const byBase = files.filter((f) => f.rel.endsWith('/' + base) || f.rel === base)
         if (byBase.length === 1) { map.set(ref.rel, byBase[0].path); continue }
@@ -97,42 +92,67 @@ export function SmartPaste() {
   if (!suggestion) return null
 
   return (
-    <div className="fixed bottom-4 right-4 z-[150] w-[360px] max-w-[80vw] bg-panel border border-accent/40 rounded-lg shadow-2xl flex flex-col overflow-hidden">
-      <div className="px-3 py-1.5 border-b border-border flex items-center text-xs">
-        <span className="text-amber-300 mr-2">⚠</span>
-        <span className="text-zinc-200 font-medium">Looks like an error</span>
-        <button onClick={dismiss} className="ml-auto text-zinc-500 hover:text-white">×</button>
+    <div className="fixed bottom-4 right-4 z-[150] w-[380px] max-w-[85vw] bg-panelAlt border border-borderSoft rounded-xl shadow-pop flex flex-col overflow-hidden">
+      <div className="px-3 py-2 border-b border-border flex items-center gap-2 text-[12px] bg-panel">
+        <span className="text-warn">
+          <Icon name="alertTriangle" size={13} />
+        </span>
+        <span className="text-fg font-medium">Looks like an error</span>
+        <button
+          onClick={dismiss}
+          className="ml-auto text-fgDim hover:text-fg p-1 rounded hover:bg-hover transition-colors cursor-pointer"
+          aria-label="Dismiss"
+        >
+          <Icon name="x" size={11} strokeWidth={2.2} />
+        </button>
       </div>
       {suggestion.summary && (
-        <div className="px-3 py-1.5 text-[11px] text-zinc-300 border-b border-border/40 truncate" title={suggestion.summary}>
+        <div className="px-3 py-2 text-[12px] text-fgMuted border-b border-border/40 truncate" title={suggestion.summary}>
           {suggestion.summary}
         </div>
       )}
       <div className="max-h-[220px] overflow-y-auto">
         {suggestion.refs.length === 0 ? (
-          <div className="px-3 py-2 text-[11px] text-zinc-500">No source files extracted.</div>
+          <div className="px-3 py-3 text-[11.5px] text-fgDim">No source files extracted.</div>
         ) : (
           suggestion.refs.map((r, i) => {
             const abs = resolved.get(r.rel)
             return (
-              <div key={i} className="px-3 py-1 text-[11px] flex items-center gap-2 border-b border-border/30">
-                <span className="truncate flex-1" title={r.rel}>
-                  {abs ? '✓ ' : '? '}{r.rel}{r.line ? `:${r.line}` : ''}
+              <div key={i} className="px-3 py-1.5 text-[11.5px] flex items-center gap-2 border-b border-border/30 hover:bg-hover/40 row-quiet">
+                {abs ? (
+                  <Icon name="check" size={11} className="text-success shrink-0" />
+                ) : (
+                  <Icon name="file" size={11} className="text-fgDim shrink-0" />
+                )}
+                <span className="truncate flex-1 text-fg font-mono" title={r.rel}>
+                  {r.rel}{r.line ? `:${r.line}` : ''}
                 </span>
                 {abs && (
-                  <button onClick={() => openFile(abs)} className="text-zinc-400 hover:text-white">open</button>
+                  <button onClick={() => openFile(abs)} className="text-fgDim hover:text-fg cursor-pointer">open</button>
                 )}
-                <button onClick={() => stageRef(r)} className="text-accent hover:underline">stage</button>
+                <button onClick={() => stageRef(r)} className="text-accent hover:underline cursor-pointer">stage</button>
               </div>
             )
           })
         )}
       </div>
-      <div className="px-3 py-1.5 border-t border-border flex gap-2 text-[11px]">
-        <button onClick={stageEverything} className="bg-accent hover:bg-sky-500 text-white px-2 py-1 rounded">
-          Stage error + {suggestion.refs.length} ref{suggestion.refs.length === 1 ? '' : 's'}
+      <div className="px-3 py-2 border-t border-border flex gap-2 text-[11.5px] bg-panel">
+        <button
+          onClick={stageEverything}
+          className="bg-accent hover:brightness-110 text-panel font-medium px-3 py-1.5 rounded-md inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-soft"
+        >
+          <Icon name="send" size={11} strokeWidth={2} />
+          Stage error
+          {suggestion.refs.length > 0 && (
+            <span className="bg-panel/30 rounded px-1 tabular-nums">+{suggestion.refs.length}</span>
+          )}
         </button>
-        <button onClick={dismiss} className="text-zinc-400 hover:text-white px-2 py-1">Dismiss</button>
+        <button
+          onClick={dismiss}
+          className="text-fgMuted hover:text-fg hover:bg-hover px-3 py-1.5 rounded-md transition-colors cursor-pointer"
+        >
+          Dismiss
+        </button>
       </div>
     </div>
   )

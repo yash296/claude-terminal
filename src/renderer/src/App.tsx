@@ -8,6 +8,7 @@ import { DropZone } from './components/DropZone'
 import { RightSidebar } from './components/RightSidebar'
 import { CommandPalette } from './components/CommandPalette'
 import { SmartPaste } from './components/SmartPaste'
+import { Icon } from './components/Icon'
 
 function TitleBar() {
   const { projectRoot, setProjectRoot, layout, toggleRightSidebar, openPalette } = useApp()
@@ -16,26 +17,45 @@ function TitleBar() {
     if (p) setProjectRoot(p)
   }, [setProjectRoot])
 
-  const name = projectRoot ? (projectRoot.split('/').filter(Boolean).pop() ?? projectRoot) : 'No Project'
+  const name = projectRoot
+    ? (projectRoot.split('/').filter(Boolean).pop() ?? projectRoot)
+    : 'No project open'
+
   return (
-    <div className="titlebar bg-panelAlt border-b border-border flex items-center justify-center text-xs text-zinc-400 relative">
-      <span className="truncate max-w-[60%]">{name}</span>
-      <div className="no-drag absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+    <div className="titlebar bg-panel border-b border-border flex items-center justify-center text-xs text-fgMuted relative">
+      <div className="flex items-center gap-2 min-w-0 max-w-[60%]">
+        {projectRoot ? (
+          <>
+            <Icon name="folder" size={13} className="text-fgDim shrink-0" />
+            <span className="text-fg truncate font-medium" title={projectRoot}>{name}</span>
+          </>
+        ) : (
+          <span className="text-fgDim">{name}</span>
+        )}
+      </div>
+      <div className="no-drag absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
         <button
           onClick={() => openPalette('')}
-          title="⌘K"
-          className="text-zinc-300 hover:text-white px-2 py-0.5 text-[11px] border border-border rounded"
-        >⌘K</button>
+          title="Command palette (⌘K)"
+          className="flex items-center gap-1.5 text-fgMuted hover:text-fg hover:bg-hover px-2 py-1 text-[11px] rounded-md transition-colors cursor-pointer"
+        >
+          <Icon name="search" size={12} />
+          <span className="hidden sm:inline">Search</span>
+          <kbd className="hidden md:inline-flex items-center gap-0.5 px-1 py-0 rounded bg-surface text-[10px] text-fgDim border border-border ml-1">⌘K</kbd>
+        </button>
         <button
           onClick={toggleRightSidebar}
           title={layout.rightOpen ? 'Hide right panel' : 'Show right panel'}
-          className="text-zinc-300 hover:text-white px-2 py-0.5 text-[11px] border border-border rounded"
-        >{layout.rightOpen ? '›|' : '|‹'}</button>
+          className="text-fgMuted hover:text-fg hover:bg-hover p-1.5 rounded-md transition-colors cursor-pointer"
+        >
+          <Icon name={layout.rightOpen ? 'panelLeftClose' : 'panelRight'} size={14} />
+        </button>
         <button
           onClick={openFolder}
-          className="text-zinc-300 hover:text-white px-2 py-0.5 text-[11px] border border-border rounded"
+          className="flex items-center gap-1.5 text-fgMuted hover:text-fg hover:bg-hover px-2 py-1 text-[11px] rounded-md transition-colors cursor-pointer"
         >
-          Open Folder
+          <Icon name="folderOpen" size={12} />
+          <span>Open</span>
         </button>
       </div>
     </div>
@@ -46,7 +66,7 @@ function Workspace() {
   const { layout, setLayout } = useApp()
 
   const onLeftResize = useCallback((dx: number) => {
-    const next = Math.max(160, Math.min(500, layout.leftWidth + dx))
+    const next = Math.max(180, Math.min(500, layout.leftWidth + dx))
     setLayout({ ...layout, leftWidth: next })
   }, [layout, setLayout])
 
@@ -56,20 +76,20 @@ function Workspace() {
   }, [layout, setLayout])
 
   const onRightResize = useCallback((dx: number) => {
-    const next = Math.max(220, Math.min(700, layout.rightWidth - dx))
+    const next = Math.max(260, Math.min(700, layout.rightWidth - dx))
     setLayout({ ...layout, rightWidth: next })
   }, [layout, setLayout])
 
   return (
-    <div className="flex flex-1 min-h-0">
+    <div className="flex flex-1 min-h-0 bg-base">
       {/* Sidebar */}
-      <div style={{ width: layout.leftWidth }} className="bg-panelAlt border-r border-border flex flex-col min-h-0">
+      <div style={{ width: layout.leftWidth }} className="bg-panel border-r border-border flex flex-col min-h-0">
         <FileTree />
       </div>
       <Splitter orientation="vertical" onResize={onLeftResize} />
 
       {/* Main area: editor + terminal stacked */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 bg-base">
         <div className="flex-1 min-h-0">
           <EditorPane />
         </div>
@@ -83,7 +103,7 @@ function Workspace() {
       {layout.rightOpen && (
         <>
           <Splitter orientation="vertical" onResize={onRightResize} />
-          <div style={{ width: layout.rightWidth }} className="bg-panelAlt border-l border-border flex flex-col min-h-0">
+          <div style={{ width: layout.rightWidth }} className="bg-panel border-l border-border flex flex-col min-h-0">
             <RightSidebar />
           </div>
         </>
@@ -96,7 +116,7 @@ export default function App() {
   return (
     <AppProvider>
       <DropZone>
-        <div className="flex flex-col h-screen">
+        <div className="flex flex-col h-screen bg-base text-fg">
           <TitleBar />
           <Workspace />
           <CommandPalette />

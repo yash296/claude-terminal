@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { DirEntry } from '../../../shared/types'
 import { useApp } from '../state/AppContext'
+import { Icon } from './Icon'
 
 interface NodeProps {
   entry: DirEntry
@@ -11,6 +12,7 @@ function TreeNode({ entry, depth }: NodeProps) {
   const { openFile, activeFile } = useApp()
   const [expanded, setExpanded] = useState(false)
   const [children, setChildren] = useState<DirEntry[] | null>(null)
+  const [loading, setLoading] = useState(false)
 
   const toggle = useCallback(async () => {
     if (!entry.isDirectory) {
@@ -19,30 +21,56 @@ function TreeNode({ entry, depth }: NodeProps) {
     }
     if (!expanded && !children) {
       try {
+        setLoading(true)
         const kids = await window.api.readDir(entry.path)
         setChildren(kids)
       } catch (e) {
         console.error(e)
+      } finally {
+        setLoading(false)
       }
     }
     setExpanded((v) => !v)
   }, [entry, expanded, children, openFile])
 
   const isActive = activeFile === entry.path
+
   return (
     <div>
       <div
         onClick={toggle}
-        className={`cursor-pointer truncate text-sm py-[2px] pr-2 hover:bg-zinc-700/40 ${isActive ? 'bg-accent/20 text-white' : ''}`}
-        style={{ paddingLeft: 8 + depth * 12 }}
+        className={`group relative flex items-center gap-1.5 cursor-pointer text-[13px] py-[3px] pr-2 row-quiet ${
+          isActive
+            ? 'bg-accentSoft text-fg'
+            : 'text-fgMuted hover:bg-hover hover:text-fg'
+        }`}
+        style={{ paddingLeft: 6 + depth * 12 }}
+        title={entry.name}
       >
-        <span className="opacity-60 mr-1">
-          {entry.isDirectory ? (expanded ? '▾' : '▸') : ' '}
+        {isActive && (
+          <span className="absolute left-0 top-1 bottom-1 w-[2px] rounded-r bg-accent" />
+        )}
+        <span className="w-3 flex justify-center text-fgDim shrink-0">
+          {entry.isDirectory ? (
+            <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={11} strokeWidth={2} />
+          ) : null}
         </span>
-        {entry.name}
+        <span className={`shrink-0 ${entry.isDirectory ? 'text-fgMuted' : 'text-fgDim'}`}>
+          <Icon
+            name={entry.isDirectory ? (expanded ? 'folderOpen' : 'folder') : 'file'}
+            size={13}
+            strokeWidth={1.6}
+          />
+        </span>
+        <span className="truncate">{entry.name}</span>
       </div>
       {expanded && children && (
         <div>
+          {loading && (
+            <div className="text-[11px] text-fgDim pl-6 py-0.5" style={{ paddingLeft: 30 + depth * 12 }}>
+              Loading…
+            </div>
+          )}
           {children.map((c) => (
             <TreeNode key={c.path} entry={c} depth={depth + 1} />
           ))}
@@ -71,9 +99,19 @@ export function FileTree() {
 
   if (!projectRoot) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-zinc-400 text-sm px-4 text-center">
-        <p className="mb-3">No project open</p>
-        <button onClick={openProject} className="no-drag bg-accent hover:bg-sky-500 text-white px-3 py-1.5 rounded text-sm">
+      <div className="flex flex-col items-center justify-center h-full px-6 text-center">
+        <div className="w-10 h-10 rounded-full bg-surface border border-border flex items-center justify-center text-fgMuted mb-3">
+          <Icon name="folderOpen" size={18} />
+        </div>
+        <p className="text-sm text-fg mb-1">No project open</p>
+        <p className="text-[12px] text-fgDim mb-4 leading-snug">
+          Choose a folder to begin
+        </p>
+        <button
+          onClick={openProject}
+          className="no-drag inline-flex items-center gap-1.5 bg-accent/90 hover:bg-accent text-base px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors cursor-pointer text-panel"
+        >
+          <Icon name="folderOpen" size={13} />
           Open Folder
         </button>
       </div>
@@ -84,9 +122,17 @@ export function FileTree() {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="px-2 py-1.5 text-xs uppercase tracking-wide text-zinc-400 border-b border-border flex items-center justify-between">
-        <span className="truncate" title={projectRoot}>{rootName}</span>
-        <button onClick={openProject} className="no-drag text-zinc-300 hover:text-white text-[11px] px-1" title="Open another folder">⏏</button>
+      <div className="px-3 py-2 text-[10.5px] uppercase tracking-[0.08em] text-fgDim border-b border-border flex items-center justify-between bg-panel">
+        <span className="truncate font-medium text-fgMuted" title={projectRoot}>
+          {rootName}
+        </span>
+        <button
+          onClick={openProject}
+          className="no-drag text-fgDim hover:text-fg p-1 rounded hover:bg-hover transition-colors cursor-pointer"
+          title="Open another folder"
+        >
+          <Icon name="eject" size={12} />
+        </button>
       </div>
       <div className="flex-1 overflow-auto py-1">
         {entries.map((e) => <TreeNode key={e.path} entry={e} depth={0} />)}

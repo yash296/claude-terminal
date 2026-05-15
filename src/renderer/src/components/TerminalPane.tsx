@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../state/AppContext'
 import { ClaudeCliInfo } from '../../../shared/types'
 import { TerminalView } from './TerminalView'
+import { Icon } from './Icon'
 
 const CLAUDE_ID = 'main'
 const SHELL_ID = 'shell'
@@ -20,7 +21,6 @@ export function TerminalPane() {
   const stagedRef = useRef(staged)
   stagedRef.current = staged
 
-  // Cache the most-recent send function for each tab.
   const sendByIdRef = useRef<Record<string, ((data: string) => void) | null>>({
     [CLAUDE_ID]: null,
     [SHELL_ID]: null
@@ -30,7 +30,6 @@ export function TerminalPane() {
     void window.api.detectClaude().then(setCliInfo)
   }, [])
 
-  // Always route shared "send" hook (staging, replays) to the Claude terminal.
   const handleClaudeReady = useCallback((send: (data: string) => void) => {
     sendByIdRef.current[CLAUDE_ID] = send
     sendToTerminalRef.current = (data: string) => {
@@ -84,68 +83,103 @@ export function TerminalPane() {
   const claudeAutoCmd = cliInfo?.found === false ? undefined : 'claude\r'
 
   return (
-    <div className="h-full flex flex-col bg-panel">
+    <div className="h-full flex flex-col bg-base">
       {showBanner && (
-        <div className="bg-amber-900/40 border-b border-amber-700/50 px-3 py-1.5 text-xs text-amber-200 flex items-center justify-between">
-          <span>
-            <code>claude</code> CLI not found on PATH. Install from{' '}
-            <a href="https://docs.claude.com/en/docs/claude-code/setup" className="underline" onClick={(e) => { e.preventDefault(); }}>
-              docs.claude.com/claude-code
-            </a>.
+        <div className="bg-warn/10 border-b border-warn/30 px-3 py-1.5 text-[12px] text-warn/90 flex items-center gap-2">
+          <Icon name="alertTriangle" size={13} />
+          <span className="text-fg/80">
+            <code className="bg-surface px-1 py-0.5 rounded text-[11px] font-mono">claude</code> CLI not found on PATH.{' '}
+            <a href="https://docs.claude.com/en/docs/claude-code/setup" className="underline hover:text-warn" onClick={(e) => { e.preventDefault(); }}>
+              Setup guide
+            </a>
           </span>
-          <button onClick={() => setBannerDismissed(true)} className="ml-2 hover:text-white">×</button>
+          <button
+            onClick={() => setBannerDismissed(true)}
+            className="ml-auto text-fgDim hover:text-fg p-1 rounded hover:bg-hover cursor-pointer"
+            aria-label="Dismiss"
+          >
+            <Icon name="x" size={11} strokeWidth={2.2} />
+          </button>
         </div>
       )}
 
       {/* Tab bar */}
-      <div className="bg-panelAlt border-b border-border flex items-center text-[11px]">
+      <div className="bg-panel border-b border-border flex items-center text-[12px]">
         <button
           onClick={() => setActiveTab(CLAUDE_ID)}
-          className={`px-3 py-1.5 border-r border-border flex items-center gap-1 ${activeTab === CLAUDE_ID ? 'bg-panel text-white' : 'text-zinc-400 hover:text-zinc-200'}`}
-          title="Claude session — staged content + replays send here"
+          data-active={activeTab === CLAUDE_ID}
+          className={`tab-underline px-3.5 py-2 flex items-center gap-1.5 row-quiet cursor-pointer ${
+            activeTab === CLAUDE_ID ? 'text-fg bg-panelAlt' : 'text-fgMuted hover:text-fg hover:bg-hover/60'
+          }`}
+          title="Conversational session — staged content + replays send here"
         >
-          <span className="opacity-70">◆</span>
-          <span>Claude</span>
+          <Icon name="sparkles" size={12} className="text-accent" />
+          <span>Session</span>
         </button>
         {shellOpen ? (
           <button
             onClick={() => setActiveTab(SHELL_ID)}
-            className={`px-3 py-1.5 border-r border-border flex items-center gap-1 group ${activeTab === SHELL_ID ? 'bg-panel text-white' : 'text-zinc-400 hover:text-zinc-200'}`}
+            data-active={activeTab === SHELL_ID}
+            className={`tab-underline group px-3.5 py-2 flex items-center gap-1.5 row-quiet cursor-pointer ${
+              activeTab === SHELL_ID ? 'text-fg bg-panelAlt' : 'text-fgMuted hover:text-fg hover:bg-hover/60'
+            }`}
             title="Plain shell for git, build, scratch commands"
           >
-            <span className="opacity-70">$</span>
+            <Icon name="terminal" size={12} className="text-fgDim" />
             <span>Shell</span>
             <span
               role="button"
               onClick={(e) => { e.stopPropagation(); closeShell() }}
-              className="opacity-0 group-hover:opacity-100 hover:text-white text-zinc-500 ml-1"
+              className="opacity-0 group-hover:opacity-100 hover:text-fg hover:bg-surface rounded p-0.5 text-fgDim ml-1 transition-opacity cursor-pointer"
               title="Close shell"
-            >×</span>
+            >
+              <Icon name="x" size={10} strokeWidth={2.2} />
+            </span>
           </button>
         ) : (
           <button
             onClick={openShell}
-            className="px-2 py-1.5 text-zinc-400 hover:text-zinc-200 border-r border-border"
-            title="Open a plain shell (no Claude auto-launch)"
-          >+ Shell</button>
+            className="px-3 py-2 flex items-center gap-1.5 text-fgDim hover:text-fg hover:bg-hover/60 cursor-pointer"
+            title="Open a plain shell"
+          >
+            <Icon name="plus" size={11} strokeWidth={2.2} />
+            <span>Shell</span>
+          </button>
         )}
-        <span className="ml-auto pr-2 text-[10px] text-zinc-500">
-          {activeTab === CLAUDE_ID ? 'Sends from staging area go here' : 'Plain shell — staging area sends still target Claude'}
+        <span className="ml-auto pr-3 text-[11px] text-fgDim">
+          {activeTab === CLAUDE_ID ? 'Staged items send here' : 'Shell · staging area still targets the session'}
         </span>
       </div>
 
       {/* Staging area */}
       {staged.length > 0 && (
-        <div className="bg-panelAlt border-b border-border px-2 py-1.5 flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] uppercase tracking-wide text-zinc-500 mr-1">Staged</span>
+        <div className="bg-panelAlt border-b border-border px-3 py-2 flex items-center gap-2 flex-wrap">
+          <span className="text-[10px] uppercase tracking-[0.08em] text-fgDim mr-1 font-medium">Staged</span>
           {staged.map((s) => (
-            <div key={s.id} className="flex items-center gap-1 bg-zinc-700/50 rounded px-2 py-0.5 text-xs">
-              <span className="opacity-70">{s.kind === 'image' ? '🖼' : s.kind === 'code' ? '⧉' : '✎'}</span>
+            <div
+              key={s.id}
+              className="flex items-center gap-1.5 bg-surface border border-border rounded-md px-2 py-0.5 text-[11.5px] text-fg shadow-soft"
+            >
+              <span className="text-fgDim">
+                {s.kind === 'image' ? (
+                  <Icon name="image" size={11} />
+                ) : s.kind === 'code' ? (
+                  <Icon name="code" size={11} />
+                ) : (
+                  <Icon name="pen" size={11} />
+                )}
+              </span>
               <span className="max-w-[200px] truncate" title={s.label}>{s.label}</span>
-              <button className="text-zinc-400 hover:text-white ml-1" onClick={() => removeStaged(s.id)}>×</button>
+              <button
+                className="text-fgDim hover:text-fg hover:bg-hover rounded p-0.5 transition-colors cursor-pointer"
+                onClick={() => removeStaged(s.id)}
+                aria-label={`Remove ${s.label}`}
+              >
+                <Icon name="x" size={10} strokeWidth={2.2} />
+              </button>
             </div>
           ))}
-          <div className="ml-auto flex gap-1">
+          <div className="ml-auto flex items-center gap-1">
             <button
               onClick={async () => {
                 const name = prompt('Pack name (e.g. "frontend"):')?.trim()
@@ -167,27 +201,45 @@ export function TerminalPane() {
                   notes: notes.join('\n\n') || undefined
                 })
               }}
-              className="text-xs text-zinc-400 hover:text-white px-2"
+              className="text-[11.5px] text-fgMuted hover:text-fg hover:bg-hover px-2 py-1 rounded-md flex items-center gap-1 transition-colors cursor-pointer"
               title="Save staged items as a reusable /context pack"
-            >Save pack</button>
-            <button onClick={clearStaged} className="text-xs text-zinc-400 hover:text-white px-2">Clear</button>
-            <button onClick={flushStaged} className="text-xs bg-accent hover:bg-sky-500 text-white px-2 py-0.5 rounded">
-              Send to Claude ({staged.length})
+            >
+              <Icon name="package" size={11} />
+              Save pack
+            </button>
+            <button
+              onClick={clearStaged}
+              className="text-[11.5px] text-fgMuted hover:text-fg hover:bg-hover px-2 py-1 rounded-md transition-colors cursor-pointer"
+            >
+              Clear
+            </button>
+            <button
+              onClick={flushStaged}
+              className="text-[11.5px] bg-accent hover:brightness-110 text-panel font-medium px-2.5 py-1 rounded-md flex items-center gap-1.5 transition-all cursor-pointer shadow-soft"
+            >
+              <Icon name="send" size={11} strokeWidth={2} />
+              Send
+              <span className="bg-panel/30 rounded px-1 text-[10px] tabular-nums">{staged.length}</span>
             </button>
           </div>
         </div>
       )}
 
       {/* Mention bar */}
-      <div className="bg-panelAlt/60 border-b border-border/60 px-2 py-1 flex items-center gap-2 text-[11px]">
+      <div className="bg-panel border-b border-border px-3 py-1.5 flex items-center gap-2 text-[11px]">
         <button
           onClick={() => openPalette('')}
-          title="⌘K — open command palette"
-          className="text-zinc-300 hover:text-white border border-border rounded px-1.5 py-0.5"
+          title="Command palette (⌘K)"
+          className="flex items-center gap-1.5 text-fgMuted hover:text-fg hover:bg-hover px-2 py-1 rounded-md transition-colors cursor-pointer"
         >
-          @ mention · /context · #refs
+          <Icon name="at" size={11} />
+          <span>Mention file</span>
+          <span className="text-fgDim mx-1">·</span>
+          <span className="text-fgDim">/context</span>
+          <span className="text-fgDim mx-1">·</span>
+          <span className="text-fgDim">#refs</span>
         </button>
-        <span className="text-zinc-500 hidden md:inline">⌘K</span>
+        <kbd className="ml-auto px-1.5 py-0 rounded bg-surface text-[10px] text-fgDim border border-border">⌘K</kbd>
       </div>
 
       {/* Terminal hosts — both stay mounted; visibility toggled by tab. */}
