@@ -2,3 +2,9 @@
 {"id":"phupx5j38h","ts":1778846905310,"kind":"reference","summary":"Mention: tsconfig.json","files":["/Users/yash/dev/claude-terminal/tsconfig.json"],"branch":"main"}
 {"id":"4fp43w5xncr","ts":1778846910564,"kind":"reference","summary":"Code: README.md:15-16","files":["/Users/yash/dev/claude-terminal/README.md"],"branch":"main"}
 {"id":"14t6brfngfb","ts":1778846913447,"kind":"reference","summary":"Code: README.md:16-17","files":["/Users/yash/dev/claude-terminal/README.md"],"branch":"main"}
+{"id":"gbxm5ox5bgr","ts":1778848014294,"kind":"reference","summary":"Code: .gitignore:1-6","files":["/Users/yash/dev/claude-terminal/.gitignore"],"branch":"main"}
+{"id":"k2npi6vgdk","ts":1778848020865,"kind":"send","summary":"Sent 1 chip: .gitignore:1-6","payload":"From .gitignore:1-6:\n```plaintext\nnode_modules\nout\ndist\n.DS_Store\n*.log\n\n```","files":["/Users/yash/dev/claude-terminal/.gitignore"],"branch":"main"}
+{"id":"6t0flfschdq","ts":1778848451265,"kind":"send","summary":"Replay: Sent 1 chip: .gitignore:1-6","payload":"From .gitignore:1-6:\n```plaintext\nnode_modules\nout\ndist\n.DS_Store\n*.log\n\n```","branch":"main","meta":{"replayOf":"k2npi6vgdk"}}
+{"id":"n3ee5e64ns","ts":1778849031471,"kind":"reference","summary":"Code: postcss.config.mjs:5-6","files":["/Users/yash/dev/claude-terminal/postcss.config.mjs"],"branch":"main"}
+{"id":"va2mr7inzs","ts":1778851123887,"kind":"reference","summary":"Mention: README.md","files":["/Users/yash/dev/claude-terminal/README.md"],"branch":"main"}
+{"id":"cixe3mij13f","ts":1778851131970,"kind":"reference","summary":"Mention: postcss.config.mjs","files":["/Users/yash/dev/claude-terminal/postcss.config.mjs"],"branch":"main"}

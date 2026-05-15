@@ -19,7 +19,9 @@ export interface AppPersistedState {
     bottomHeight: number
     rightWidth: number
     rightOpen: boolean
+    editorOpen: boolean
   }
+  layoutSchemaVersion?: number
 }
 
 export interface ClaudeCliInfo {

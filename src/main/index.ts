@@ -1,9 +1,13 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, shell, nativeImage } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { registerIpcHandlers } from './ipc'
 
 let mainWindow: BrowserWindow | null = null
+
+// In dev __dirname = out/main; build/ sits two levels up. In packaged builds the
+// platform icon is picked up by electron-builder, so this only matters for dev.
+const devIcon = nativeImage.createFromPath(join(__dirname, '../../build/icon.png'))
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -14,6 +18,7 @@ function createWindow(): void {
     show: false,
     backgroundColor: '#1e1e1e',
     titleBarStyle: 'hiddenInset',
+    icon: devIcon.isEmpty() ? undefined : devIcon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
@@ -39,6 +44,11 @@ function createWindow(): void {
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.claude-terminal')
   app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
+
+  // macOS dock icon (only matters in dev; packaged builds get it from .icns).
+  if (process.platform === 'darwin' && app.dock && !devIcon.isEmpty()) {
+    app.dock.setIcon(devIcon)
+  }
 
   registerIpcHandlers(() => mainWindow)
   createWindow()

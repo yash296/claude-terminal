@@ -1,16 +1,34 @@
 [
   {
     "path": "/Users/yash/dev/claude-terminal/.gitignore",
+    "hits": 6,
+    "lastTouchedTs": 1778848999669,
+    "source": [
+      "open",
+      "reference"
+    ]
+  },
+  {
+    "path": "/Users/yash/dev/claude-terminal/README.md",
+    "hits": 5,
+    "lastTouchedTs": 1778849002059,
+    "source": [
+      "open",
+      "reference"
+    ]
+  },
+  {
+    "path": "/Users/yash/dev/claude-terminal/electron.vite.config.ts",
     "hits": 1,
-    "lastTouchedTs": 1778846885729,
+    "lastTouchedTs": 1778847907059,
     "source": [
       "open"
     ]
   },
   {
-    "path": "/Users/yash/dev/claude-terminal/README.md",
-    "hits": 4,
-    "lastTouchedTs": 1778846913447,
+    "path": "/Users/yash/dev/claude-terminal/postcss.config.mjs",
+    "hits": 2,
+    "lastTouchedTs": 1778849031472,
     "source": [
       "open",
       "reference"

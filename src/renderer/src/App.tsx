@@ -66,40 +66,50 @@ function Workspace() {
   const { layout, setLayout } = useApp()
 
   const onLeftResize = useCallback((dx: number) => {
-    const next = Math.max(180, Math.min(500, layout.leftWidth + dx))
+    const next = Math.max(160, Math.min(420, layout.leftWidth + dx))
     setLayout({ ...layout, leftWidth: next })
   }, [layout, setLayout])
 
+  // Splitter sits between Terminal (top, flex-1) and Editor (bottom, fixed height).
+  // Dragging down shrinks the editor; dragging up grows it.
   const onBottomResize = useCallback((dy: number) => {
-    const next = Math.max(160, Math.min(window.innerHeight - 200, layout.bottomHeight - dy))
+    const next = Math.max(140, Math.min(window.innerHeight - 240, layout.bottomHeight - dy))
     setLayout({ ...layout, bottomHeight: next })
   }, [layout, setLayout])
 
   const onRightResize = useCallback((dx: number) => {
-    const next = Math.max(260, Math.min(700, layout.rightWidth - dx))
+    const next = Math.max(280, Math.min(720, layout.rightWidth - dx))
     setLayout({ ...layout, rightWidth: next })
   }, [layout, setLayout])
 
   return (
     <div className="flex flex-1 min-h-0 bg-base">
-      {/* Sidebar */}
+      {/* File tree — narrow, lowest priority */}
       <div style={{ width: layout.leftWidth }} className="bg-panel border-r border-border flex flex-col min-h-0">
         <FileTree />
       </div>
       <Splitter orientation="vertical" onResize={onLeftResize} />
 
-      {/* Main area: editor + terminal stacked */}
+      {/* Main area: terminal on top (dominant), editor below (collapsible) */}
       <div className="flex-1 flex flex-col min-w-0 bg-base">
         <div className="flex-1 min-h-0">
-          <EditorPane />
-        </div>
-        <Splitter orientation="horizontal" onResize={onBottomResize} />
-        <div style={{ height: layout.bottomHeight }} className="border-t border-border min-h-[160px]">
           <TerminalPane />
         </div>
+        {layout.editorOpen && (
+          <>
+            <Splitter orientation="horizontal" onResize={onBottomResize} />
+            <div
+              style={{ height: layout.bottomHeight }}
+              className="border-t border-border min-h-[140px]"
+            >
+              <EditorPane />
+            </div>
+          </>
+        )}
+        {!layout.editorOpen && <EditorPane />}
       </div>
 
-      {/* Right sidebar */}
+      {/* Right sidebar — priority 2, wider default */}
       {layout.rightOpen && (
         <>
           <Splitter orientation="vertical" onResize={onRightResize} />

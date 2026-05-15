@@ -17,6 +17,7 @@ interface LayoutState {
   bottomHeight: number
   rightWidth: number
   rightOpen: boolean
+  editorOpen: boolean
 }
 
 type SidebarTab = 'timeline' | 'workingset' | 'diff' | 'checkpoints'
@@ -42,6 +43,8 @@ interface AppContextValue {
   rightTab: SidebarTab
   setRightTab: (t: SidebarTab) => void
   toggleRightSidebar: () => void
+  toggleEditorOpen: () => void
+  setEditorOpen: (open: boolean) => void
 
   // Timeline
   events: SessionEvent[]
@@ -82,7 +85,16 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null)
 
-const defaultLayout: LayoutState = { leftWidth: 240, bottomHeight: 320, rightWidth: 320, rightOpen: true }
+// Terminal-first defaults: terminal owns the entire center column until a file
+// is opened. File tree is narrow (P3), right panel is wider (P2), editor stays
+// collapsed by default and pops open as a bottom drawer when a file is clicked.
+const defaultLayout: LayoutState = {
+  leftWidth: 170,
+  bottomHeight: 280,
+  rightWidth: 440,
+  rightOpen: true,
+  editorOpen: false
+}
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [projectRoot, _setProjectRoot] = useState<string | null>(null)
@@ -161,7 +173,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const openFile = useCallback((path: string) => {
     setOpenFiles((prev) => (prev.includes(path) ? prev : [...prev, path]))
     _setActiveFile(path)
-    // Track + log
+    // Opening a file always reveals the editor pane (re-expand if collapsed).
+    _setLayout((cur) => {
+      if (cur.editorOpen) return cur
+      const next = { ...cur, editorOpen: true }
+      void window.api.store.setLayout(next)
+      return next
+    })
     setTimeout(() => trackTouchInternal(path, 'open'), 0)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -194,6 +212,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleRightSidebar = useCallback(() => {
     _setLayout((cur) => {
       const next = { ...cur, rightOpen: !cur.rightOpen }
+      void window.api.store.setLayout(next)
+      return next
+    })
+  }, [])
+
+  const setEditorOpen = useCallback((open: boolean) => {
+    _setLayout((cur) => {
+      if (cur.editorOpen === open) return cur
+      const next = { ...cur, editorOpen: open }
+      void window.api.store.setLayout(next)
+      return next
+    })
+  }, [])
+
+  const toggleEditorOpen = useCallback(() => {
+    _setLayout((cur) => {
+      const next = { ...cur, editorOpen: !cur.editorOpen }
       void window.api.store.setLayout(next)
       return next
     })
@@ -370,7 +405,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     openFiles, activeFile, openFile, closeFile, setActiveFile,
     staged, addStaged, removeStaged, clearStaged, setStaged,
     layout, setLayout,
-    rightTab, setRightTab, toggleRightSidebar,
+    rightTab, setRightTab, toggleRightSidebar, toggleEditorOpen, setEditorOpen,
     events, logEvent, refreshEvents,
     workingSet, trackTouch: trackTouchInternal, refreshWorkingSet,
     packs, refreshPacks, savePack, deletePack,
@@ -384,7 +419,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     paletteOpen, paletteSeed,
     setProjectRoot, openFile, closeFile, setActiveFile,
     addStaged, removeStaged, clearStaged, setStaged,
-    setLayout, toggleRightSidebar,
+    setLayout, toggleRightSidebar, toggleEditorOpen, setEditorOpen,
     logEvent, refreshEvents,
     trackTouchInternal, refreshWorkingSet,
     refreshPacks, savePack, deletePack,

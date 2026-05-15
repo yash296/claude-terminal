@@ -5,15 +5,32 @@ const defaults: AppPersistedState = {
   recentProjects: [],
   lastProject: null,
   projects: {},
-  layout: { leftWidth: 240, bottomHeight: 320, rightWidth: 320, rightOpen: true }
+  // Terminal-first layout: terminal owns the full center column until a file is
+  // opened. File tree narrow (P3), right panel wider (P2), editor collapsed.
+  layout: { leftWidth: 170, bottomHeight: 280, rightWidth: 440, rightOpen: true, editorOpen: false }
 }
 
 export const store = new Store<AppPersistedState>({ defaults, name: 'app-state' })
 
-// Migration for users with the older 2-field layout shape.
+// Forward-fill any missing layout fields from defaults.
 const existing = store.get('layout') as Partial<AppPersistedState['layout']>
-if (existing.rightWidth === undefined || existing.rightOpen === undefined) {
+if (
+  existing.rightWidth === undefined ||
+  existing.rightOpen === undefined ||
+  existing.editorOpen === undefined
+) {
   store.set('layout', { ...defaults.layout, ...existing })
+}
+
+// One-time migration to the terminal-first layout. Bump this when the priority
+// model changes meaningfully; the migration force-collapses the editor drawer
+// so users immediately see the new model. Per-pane sizes the user customized
+// are preserved.
+const LAYOUT_SCHEMA_VERSION = 2
+if ((store.get('layoutSchemaVersion') ?? 1) < LAYOUT_SCHEMA_VERSION) {
+  const cur = store.get('layout')
+  store.set('layout', { ...cur, editorOpen: false })
+  store.set('layoutSchemaVersion', LAYOUT_SCHEMA_VERSION)
 }
 
 export function addRecentProject(path: string): void {

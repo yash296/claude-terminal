@@ -6,42 +6,101 @@ import { isImagePath, languageFromPath } from '../lib/refs'
 import { Icon } from './Icon'
 
 function FileTabs() {
-  const { openFiles, activeFile, setActiveFile, closeFile, projectRoot } = useApp()
-  if (openFiles.length === 0) return null
+  const { openFiles, activeFile, setActiveFile, closeFile, projectRoot, toggleEditorOpen } = useApp()
   return (
-    <div className="flex bg-panel border-b border-border overflow-x-auto">
-      {openFiles.map((path) => {
-        const name = path.split('/').pop() ?? path
-        const rel = projectRoot ? path.replace(projectRoot + '/', '') : path
-        const active = path === activeFile
-        return (
-          <div
-            key={path}
-            onClick={() => setActiveFile(path)}
-            title={rel}
-            data-active={active}
-            className={`tab-underline group flex items-center gap-2 px-3.5 py-2 text-[12px] cursor-pointer whitespace-nowrap row-quiet border-r border-border ${
-              active ? 'bg-panelAlt text-fg' : 'text-fgMuted hover:text-fg hover:bg-hover/60'
-            }`}
-          >
-            <Icon name="file" size={12} className={active ? 'text-fgMuted' : 'text-fgDim'} />
-            <span>{name}</span>
-            <button
-              className="opacity-0 group-hover:opacity-100 hover:text-fg hover:bg-surface rounded p-0.5 text-fgDim transition-opacity cursor-pointer"
-              onClick={(e) => { e.stopPropagation(); closeFile(path) }}
-              aria-label={`Close ${name}`}
+    <div className="flex bg-panel border-b border-border overflow-x-auto items-center">
+      <div className="flex overflow-x-auto flex-1 min-w-0">
+        {openFiles.map((path) => {
+          const name = path.split('/').pop() ?? path
+          const rel = projectRoot ? path.replace(projectRoot + '/', '') : path
+          const active = path === activeFile
+          return (
+            <div
+              key={path}
+              onClick={() => setActiveFile(path)}
+              title={rel}
+              data-active={active}
+              className={`tab-underline group flex items-center gap-2 px-3.5 py-2 text-[12px] cursor-pointer whitespace-nowrap row-quiet border-r border-border ${
+                active ? 'bg-panelAlt text-fg' : 'text-fgMuted hover:text-fg hover:bg-hover/60'
+              }`}
             >
-              <Icon name="x" size={11} strokeWidth={2.2} />
-            </button>
-          </div>
-        )
-      })}
+              <Icon name="file" size={12} className={active ? 'text-fgMuted' : 'text-fgDim'} />
+              <span>{name}</span>
+              <button
+                className="opacity-0 group-hover:opacity-100 hover:text-fg hover:bg-surface rounded p-0.5 text-fgDim transition-opacity cursor-pointer"
+                onClick={(e) => { e.stopPropagation(); closeFile(path) }}
+                aria-label={`Close ${name}`}
+              >
+                <Icon name="x" size={11} strokeWidth={2.2} />
+              </button>
+            </div>
+          )
+        })}
+        {openFiles.length === 0 && (
+          <div className="px-3 py-2 text-[11px] text-fgDim">No files open</div>
+        )}
+      </div>
+      <button
+        onClick={toggleEditorOpen}
+        title="Hide editor"
+        aria-label="Hide editor"
+        className="shrink-0 mx-1 my-1 p-1.5 rounded-md text-fgDim hover:text-fg hover:bg-hover transition-colors cursor-pointer"
+      >
+        <Icon name="chevronDown" size={13} strokeWidth={2} />
+      </button>
+    </div>
+  )
+}
+
+function CollapsedEditorBar() {
+  const { openFiles, activeFile, toggleEditorOpen, setActiveFile, setEditorOpen } = useApp()
+  return (
+    <div className="border-t border-border bg-panel flex items-center gap-2 px-2 py-1.5 text-[11.5px] text-fgMuted">
+      <button
+        onClick={toggleEditorOpen}
+        title="Show editor"
+        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-hover hover:text-fg transition-colors cursor-pointer"
+      >
+        <Icon name="chevronRight" size={11} strokeWidth={2} className="rotate-[-90deg]" />
+        <Icon name="file" size={11} />
+        <span className="font-medium text-fg">Editor</span>
+        <span className="text-fgDim tabular-nums">{openFiles.length} file{openFiles.length === 1 ? '' : 's'}</span>
+      </button>
+      {openFiles.length > 0 && (
+        <div className="flex items-center gap-1 overflow-x-auto min-w-0">
+          {openFiles.slice(0, 6).map((p) => {
+            const name = p.split('/').pop() ?? p
+            const isActive = p === activeFile
+            return (
+              <button
+                key={p}
+                onClick={() => { setActiveFile(p); setEditorOpen(true) }}
+                title={name}
+                className={`px-1.5 py-0.5 rounded text-[11px] truncate max-w-[140px] transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-accentSoft text-fg border border-accent/40'
+                    : 'text-fgMuted hover:text-fg hover:bg-hover border border-transparent'
+                }`}
+              >
+                {name}
+              </button>
+            )
+          })}
+          {openFiles.length > 6 && (
+            <span className="text-fgDim text-[10.5px]">+{openFiles.length - 6}</span>
+          )}
+        </div>
+      )}
     </div>
   )
 }
 
 export function EditorPane() {
-  const { activeFile, projectRoot, addStaged, trackTouch, logEvent } = useApp()
+  const { activeFile, projectRoot, addStaged, trackTouch, logEvent, layout } = useApp()
+
+  if (!layout.editorOpen) {
+    return <CollapsedEditorBar />
+  }
   const [content, setContent] = useState<string>('')
   const [loading, setLoading] = useState(false)
   const editorRef = useRef<monacoNs.editor.IStandaloneCodeEditor | null>(null)
@@ -114,14 +173,17 @@ export function EditorPane() {
 
   if (!activeFile) {
     return (
-      <div className="h-full flex flex-col items-center justify-center text-center px-6">
-        <div className="w-12 h-12 rounded-full bg-surface border border-border flex items-center justify-center text-fgMuted mb-3">
-          <Icon name="file" size={20} />
+      <div className="h-full flex flex-col">
+        <FileTabs />
+        <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
+          <div className="w-12 h-12 rounded-full bg-surface border border-border flex items-center justify-center text-fgMuted mb-3">
+            <Icon name="file" size={20} />
+          </div>
+          <p className="text-sm text-fg mb-1">No file selected</p>
+          <p className="text-[12px] text-fgDim leading-snug max-w-[260px]">
+            Pick a file from the sidebar — or press <kbd className="px-1 py-0.5 rounded bg-surface border border-border text-[10px] mx-0.5">⌘K</kbd> to search.
+          </p>
         </div>
-        <p className="text-sm text-fg mb-1">No file selected</p>
-        <p className="text-[12px] text-fgDim leading-snug max-w-[260px]">
-          Pick a file from the sidebar — or press <kbd className="px-1 py-0.5 rounded bg-surface border border-border text-[10px] mx-0.5">⌘K</kbd> to search.
-        </p>
       </div>
     )
   }
