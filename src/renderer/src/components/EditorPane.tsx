@@ -98,7 +98,7 @@ function CollapsedEditorBar() {
 }
 
 export function EditorPane() {
-  const { activeFile, projectRoot, addStaged, trackTouch, logEvent, layout } = useApp()
+  const { activeFile, projectRoot, addStaged, trackTouch, logEvent, layout, revealTarget, clearRevealTarget } = useApp()
 
   if (!layout.editorOpen) {
     return <CollapsedEditorBar />
@@ -187,6 +187,27 @@ export function EditorPane() {
     })
   }, [])
 
+  // Jump to + select a pending search match once the file's content is mounted.
+  const applyReveal = useCallback(() => {
+    const editor = editorRef.current
+    const monaco = monacoRef.current
+    if (!editor || !monaco || !activeFile) return
+    if (!revealTarget || revealTarget.path !== activeFile) return
+    const { line, column, length } = revealTarget
+    const range = new monaco.Range(line, column, line, column + Math.max(length, 1))
+    editor.setSelection(range)
+    editor.revealRangeInCenter(range, monaco.editor.ScrollType.Smooth)
+    editor.focus()
+    clearRevealTarget()
+  }, [activeFile, revealTarget, clearRevealTarget])
+
+  // Re-apply when a reveal is queued for the already-open, already-loaded file.
+  useEffect(() => {
+    if (loading) return
+    const t = setTimeout(applyReveal, 0)
+    return () => clearTimeout(t)
+  }, [loading, applyReveal])
+
   const onMount: OnMount = useCallback((editor, monaco) => {
     editorRef.current = editor
     monacoRef.current = monaco
@@ -201,7 +222,9 @@ export function EditorPane() {
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
       saveRef.current?.()
     })
-  }, [updatePopover])
+    // Apply any reveal that was queued before this editor instance mounted.
+    setTimeout(applyReveal, 0)
+  }, [updatePopover, applyReveal])
 
   const addSelectionToTerminal = useCallback(() => {
     const editor = editorRef.current

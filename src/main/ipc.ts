@@ -12,6 +12,7 @@ import {
   listCheckpoints, saveCheckpoint, deleteCheckpoint
 } from './projectData'
 import { buildIndex, invalidate } from './fileIndex'
+import { searchContent } from './contentSearch'
 import { getStatus, getDiff, discardFile, stageFile, getHeadCommit } from './git'
 
 function isPathInside(child: string, parent: string): boolean {
@@ -118,6 +119,10 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
   // --- File index ----------------------------------------------------------
   ipcMain.handle('index:build', (_e, root: string, force?: boolean) => buildIndex(root, !!force))
   ipcMain.handle('index:invalidate', (_e, root: string) => invalidate(root))
+
+  // --- Content search ------------------------------------------------------
+  ipcMain.handle('search:content', (_e, root: string, query: string, opts?: { caseSensitive?: boolean }) =>
+    searchContent(root, query, opts))
 
   // --- Git -----------------------------------------------------------------
   ipcMain.handle('git:status', (_e, root: string) => getStatus(root))

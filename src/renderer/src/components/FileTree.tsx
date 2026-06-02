@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DirEntry } from '../../../shared/types'
 import { useApp } from '../state/AppContext'
 import { Icon } from './Icon'
@@ -13,31 +13,51 @@ function TreeNode({ entry, depth }: NodeProps) {
   const [expanded, setExpanded] = useState(false)
   const [children, setChildren] = useState<DirEntry[] | null>(null)
   const [loading, setLoading] = useState(false)
+  const rowRef = useRef<HTMLDivElement | null>(null)
+
+  const loadChildren = useCallback(async () => {
+    try {
+      setLoading(true)
+      const kids = await window.api.readDir(entry.path)
+      setChildren(kids)
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setLoading(false)
+    }
+  }, [entry.path])
 
   const toggle = useCallback(async () => {
     if (!entry.isDirectory) {
       openFile(entry.path)
       return
     }
-    if (!expanded && !children) {
-      try {
-        setLoading(true)
-        const kids = await window.api.readDir(entry.path)
-        setChildren(kids)
-      } catch (e) {
-        console.error(e)
-      } finally {
-        setLoading(false)
-      }
-    }
+    if (!expanded && !children) await loadChildren()
     setExpanded((v) => !v)
-  }, [entry, expanded, children, openFile])
+  }, [entry, expanded, children, openFile, loadChildren])
 
   const isActive = activeFile === entry.path
+  // A directory is on the path to the active file when the active file lives inside it.
+  const containsActive =
+    entry.isDirectory && !!activeFile && activeFile.startsWith(entry.path + '/')
+
+  // Auto-reveal: expand ancestors of the active file (cascades down as each
+  // newly-rendered ancestor runs this effect and loads its own children).
+  useEffect(() => {
+    if (!containsActive || expanded) return
+    setExpanded(true)
+    if (!children) void loadChildren()
+  }, [containsActive, expanded, children, loadChildren])
+
+  // Keep the active file scrolled into view once it (or an ancestor) reveals it.
+  useEffect(() => {
+    if (isActive) rowRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [isActive])
 
   return (
     <div>
       <div
+        ref={rowRef}
         onClick={toggle}
         className={`group relative flex items-center gap-1.5 cursor-pointer text-[13px] py-[3px] pr-2 row-quiet ${
           isActive

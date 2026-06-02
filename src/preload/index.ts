@@ -2,7 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   DirEntry, ClaudeCliInfo, AppPersistedState, ProjectState,
   SessionEvent, WorkingSetEntry, ContextPack, SessionCheckpoint,
-  IndexedFile, GitStatusSummary, GitFileDiff
+  IndexedFile, GitStatusSummary, GitFileDiff,
+  SearchFileResult, SearchOptions
 } from '../shared/types'
 
 const api = {
@@ -73,6 +74,11 @@ const api = {
   fileIndex: {
     build: (root: string, force?: boolean): Promise<IndexedFile[]> => ipcRenderer.invoke('index:build', root, force),
     invalidate: (root: string): Promise<void> => ipcRenderer.invoke('index:invalidate', root)
+  },
+
+  search: {
+    content: (root: string, query: string, opts?: SearchOptions): Promise<SearchFileResult[]> =>
+      ipcRenderer.invoke('search:content', root, query, opts)
   },
 
   git: {

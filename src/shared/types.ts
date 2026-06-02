@@ -124,3 +124,22 @@ export interface IndexedFile {
   rel: string                  // relative to project root
   mtime: number
 }
+
+// --- Content search ---------------------------------------------------------
+
+export interface SearchMatch {
+  line: number                 // 1-based line number
+  column: number               // 1-based column of the match start
+  length: number               // length of the matched text
+  lineText: string             // the (possibly truncated) line content for preview
+}
+
+export interface SearchFileResult {
+  path: string                 // absolute
+  rel: string                  // relative to project root
+  matches: SearchMatch[]
+}
+
+export interface SearchOptions {
+  caseSensitive?: boolean
+}

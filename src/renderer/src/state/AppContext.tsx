@@ -4,6 +4,13 @@ import type {
   SessionCheckpoint, GitStatusSummary
 } from '../../../shared/types'
 
+interface RevealTarget {
+  path: string
+  line: number
+  column: number
+  length: number
+}
+
 interface StagedItem {
   id: string
   kind: 'code' | 'image' | 'text'
@@ -28,8 +35,13 @@ interface AppContextValue {
   openFiles: string[]
   activeFile: string | null
   openFile: (path: string) => void
+  openFileAt: (path: string, target: Omit<RevealTarget, 'path'>) => void
   closeFile: (path: string) => void
   setActiveFile: (path: string | null) => void
+
+  // Pending editor reveal (jump-to-line + select match) set by global search.
+  revealTarget: RevealTarget | null
+  clearRevealTarget: () => void
 
   staged: StagedItem[]
   addStaged: (item: Omit<StagedItem, 'id'>) => void
@@ -79,6 +91,12 @@ interface AppContextValue {
   openPalette: (seed?: string) => void
   closePalette: () => void
 
+  // Global content search
+  searchOpen: boolean
+  searchSeed: string
+  openSearch: (seed?: string) => void
+  closeSearch: () => void
+
   // Cross-component send-to-terminal
   sendToTerminalRef: React.MutableRefObject<((text: string) => void) | null>
 }
@@ -112,6 +130,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteSeed, setPaletteSeed] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchSeed, setSearchSeed] = useState('')
+  const [revealTarget, setRevealTarget] = useState<RevealTarget | null>(null)
 
   const sendToTerminalRef = useRef<((text: string) => void) | null>(null)
   const workingSetRef = useRef<WorkingSetEntry[]>([])
@@ -183,6 +204,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setTimeout(() => trackTouchInternal(path, 'open'), 0)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Open a file and queue a reveal so the editor jumps to + selects the match.
+  const openFileAt = useCallback((path: string, target: Omit<RevealTarget, 'path'>) => {
+    openFile(path)
+    setRevealTarget({ path, ...target })
+  }, [openFile])
+
+  const clearRevealTarget = useCallback(() => setRevealTarget(null), [])
 
   const closeFile = useCallback((path: string) => {
     setOpenFiles((prev) => {
@@ -385,15 +414,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [])
   const closePalette = useCallback(() => setPaletteOpen(false), [])
 
-  // Cmd/Ctrl+K opens palette
+  const openSearch = useCallback((seed?: string) => {
+    setSearchSeed(seed ?? '')
+    setSearchOpen(true)
+  }, [])
+  const closeSearch = useCallback(() => setSearchOpen(false), [])
+
+  // Cmd/Ctrl+K opens palette; Cmd/Ctrl+Shift+S opens global content search.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        setSearchSeed('')
+        setSearchOpen(true)
+      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPaletteSeed('')
         setPaletteOpen(true)
       } else if (e.key === 'Escape') {
         setPaletteOpen(false)
+        setSearchOpen(false)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -402,7 +442,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<AppContextValue>(() => ({
     projectRoot, setProjectRoot,
-    openFiles, activeFile, openFile, closeFile, setActiveFile,
+    openFiles, activeFile, openFile, openFileAt, closeFile, setActiveFile,
+    revealTarget, clearRevealTarget,
     staged, addStaged, removeStaged, clearStaged, setStaged,
     layout, setLayout,
     rightTab, setRightTab, toggleRightSidebar, toggleEditorOpen, setEditorOpen,
@@ -412,12 +453,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     checkpoints, refreshCheckpoints, createCheckpoint, restoreCheckpoint, deleteCheckpoint,
     git, refreshGit,
     paletteOpen, paletteSeed, openPalette, closePalette,
+    searchOpen, searchSeed, openSearch, closeSearch,
     sendToTerminalRef
   }), [
     projectRoot, openFiles, activeFile, staged, layout, rightTab,
     events, workingSet, packs, checkpoints, git,
-    paletteOpen, paletteSeed,
-    setProjectRoot, openFile, closeFile, setActiveFile,
+    paletteOpen, paletteSeed, searchOpen, searchSeed,
+    revealTarget,
+    setProjectRoot, openFile, openFileAt, clearRevealTarget, closeFile, setActiveFile,
     addStaged, removeStaged, clearStaged, setStaged,
     setLayout, toggleRightSidebar, toggleEditorOpen, setEditorOpen,
     logEvent, refreshEvents,
@@ -425,7 +468,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refreshPacks, savePack, deletePack,
     refreshCheckpoints, createCheckpoint, restoreCheckpoint, deleteCheckpoint,
     refreshGit,
-    openPalette, closePalette
+    openPalette, closePalette,
+    openSearch, closeSearch
   ])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

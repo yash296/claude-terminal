@@ -7,11 +7,12 @@ import { Splitter } from './components/Splitter'
 import { DropZone } from './components/DropZone'
 import { RightSidebar } from './components/RightSidebar'
 import { CommandPalette } from './components/CommandPalette'
+import { GlobalSearch } from './components/GlobalSearch'
 import { SmartPaste } from './components/SmartPaste'
 import { Icon } from './components/Icon'
 
 function TitleBar() {
-  const { projectRoot, setProjectRoot, layout, toggleRightSidebar, openPalette } = useApp()
+  const { projectRoot, setProjectRoot, layout, toggleRightSidebar, openPalette, openSearch } = useApp()
   const openFolder = useCallback(async () => {
     const p = await window.api.openDirectory()
     if (p) setProjectRoot(p)
@@ -42,6 +43,15 @@ function TitleBar() {
           <Icon name="search" size={12} />
           <span className="hidden sm:inline">Search</span>
           <kbd className="hidden md:inline-flex items-center gap-0.5 px-1 py-0 rounded bg-surface text-[10px] text-fgDim border border-border ml-1">⌘K</kbd>
+        </button>
+        <button
+          onClick={() => openSearch('')}
+          title="Search in files (⌘⇧S)"
+          className="flex items-center gap-1.5 text-fgMuted hover:text-fg hover:bg-hover px-2 py-1 text-[11px] rounded-md transition-colors cursor-pointer"
+        >
+          <Icon name="code" size={12} />
+          <span className="hidden sm:inline">Find in files</span>
+          <kbd className="hidden md:inline-flex items-center gap-0.5 px-1 py-0 rounded bg-surface text-[10px] text-fgDim border border-border ml-1">⌘⇧S</kbd>
         </button>
         <button
           onClick={toggleRightSidebar}
@@ -130,6 +140,7 @@ export default function App() {
           <TitleBar />
           <Workspace />
           <CommandPalette />
+          <GlobalSearch />
           <SmartPaste />
         </div>
       </DropZone>
